@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morning Routine Partner</title>
+    
+    <!-- Tailwind CSSの読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts (Inter & Noto Sans JP) の読み込み -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* 基本的なスタイル設定 */
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #FDFCFB; /* オフホワイトに近い背景色 */
+            color: #333;
+            -webkit-tap-highlight-color: transparent; /* スマホでのタップ時のハイライトを無効化 */
+        }
+        
+        /* 完了済みタスクの取り消し線 */
+        .task-card.checked .task-text {
+            text-decoration: line-through;
+        }
+        
+        /* モーダルのトランジション */
+        .modal {
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        /* ドラッグ中の要素のスタイル */
+        .dragging {
+            opacity: 0.5;
+            background-color: #fef9c3; /* yellow-100 */
+        }
+        /* ドロップ先のインジケーター */
+        .drag-over {
+            border-top: 2px solid #f59e0b; /* amber-500 */
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div class="container mx-auto max-w-4xl p-4 md:p-8">
+        
+        <!-- ヘッダー -->
+        <header class="flex justify-between items-center mb-6">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Morning Routine</h1>
+            </div>
+            <div class="flex items-center space-x-2 md:space-x-4">
+                 <!-- 日時表示エリア -->
+                <div id="datetime-display" class="text-right">
+                    <div id="time-area" class="text-2xl md:text-3xl font-bold text-gray-700 leading-none"></div>
+                    <div id="date-area" class="text-xs text-gray-500"></div>
+                </div>
+                <button id="edit-button" class="p-2 rounded-full hover:bg-gray-200 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- プログレスバー -->
+        <div class="w-full bg-gray-200 rounded-full h-2.5 mb-8">
+            <div id="progress-bar" class="bg-amber-500 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+        </div>
+
+        <!-- タスクリスト -->
+        <main id="task-list" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            <!-- タスクカードはJavaScriptによってここに挿入されます -->
+        </main>
+
+    </div>
+
+    <!-- 編集モーダル -->
+    <div id="edit-modal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md max-h-full overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold">設定</h2>
+                    <button id="close-modal-button" class="p-1 rounded-full hover:bg-gray-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                    </button>
+                </div>
+
+                <div class="mb-6">
+                    <label for="departure-time" class="block text-sm font-medium text-gray-700">出発時間リマインダー</label>
+                    <input type="time" id="departure-time" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500">
+                </div>
+                
+                <h3 class="text-lg font-semibold mb-2">タスクリスト編集</h3>
+                <p class="text-sm text-gray-500 mb-3">アイコンをドラッグして順番を入れ替えられます。</p>
+                <div id="edit-task-list-container" class="space-y-2">
+                    <!-- 編集用のタスク入力欄はJavaScriptで生成 -->
+                </div>
+                 <button id="add-task-button" class="mt-4 w-full text-center py-2 px-4 border border-dashed border-gray-300 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-50">タスクを追加</button>
+
+            </div>
+            <div class="bg-gray-50 px-6 py-4 flex justify-end">
+                <button id="save-button" class="bg-amber-500 text-white font-bold py-2 px-6 rounded-lg hover:bg-amber-600 transition-colors">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 最終確認モーダル -->
+    <div id="reminder-modal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-sm text-center p-8">
+            <h2 class="text-xl font-bold mb-4">まもなく出発時間です！</h2>
+            <p class="mb-2">まだ完了していない項目があります:</p>
+            <ul id="reminder-task-list" class="text-left list-disc list-inside mb-6">
+                <!-- 未完了タスクはここに表示されます -->
+            </ul>
+            <button id="close-reminder-modal-button" class="bg-amber-500 text-white font-bold py-2 px-6 rounded-lg hover:bg-amber-600 transition-colors">確認</button>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM要素の取得
+            const taskListContainer = document.getElementById('task-list');
+            const progressBar = document.getElementById('progress-bar');
+            const editButton = document.getElementById('edit-button');
+            const editModal = document.getElementById('edit-modal');
+            const closeModalButton = document.getElementById('close-modal-button');
+            const saveButton = document.getElementById('save-button');
+            const addTaskButton = document.getElementById('add-task-button');
+            const editTaskListContainer = document.getElementById('edit-task-list-container');
+            const departureTimeInput = document.getElementById('departure-time');
+            const dateArea = document.getElementById('date-area');
+            const timeArea = document.getElementById('time-area');
+            const reminderModal = document.getElementById('reminder-modal');
+            const reminderTaskList = document.getElementById('reminder-task-list');
+            const closeReminderModalButton = document.getElementById('close-reminder-modal-button');
+
+            // アプリの状態
+            let tasks = [];
+            let departureTime = '';
+            let draggedItem = null;
+            
+            // --- データ管理 ---
+
+            // デフォルトのタスクリスト
+            const defaultTasks = [
+                { id: 1, icon: '👕', text: '着替え', checked: false },
+                { id: 2, icon: '🦷', text: '洗顔・歯磨き', checked: false },
+                { id: 3, icon: '🥪', text: '朝食', checked: false },
+                { id: 4, icon: '🔑', text: '鍵', checked: false },
+                { id: 5, icon: '💳', text: '財布', checked: false },
+                { id: 6, icon: '📱', text: 'スマホ', checked: false },
+                { id: 7, icon: '💻', text: 'PC・タブレット', checked: false },
+                { id: 8, icon: '🔥', text: '火の元・戸締り', checked: false },
+            ];
+
+            // localStorageからデータを読み込む
+            const loadData = () => {
+                const savedTasks = localStorage.getItem('morningTasksV2'); // v2に更新
+                const savedDepartureTime = localStorage.getItem('departureTime');
+                if (savedTasks) {
+                    tasks = JSON.parse(savedTasks);
+                    // 古いデータ形式からの互換性のため、iconがない場合にデフォルトを設定
+                    tasks.forEach((task, index) => {
+                        if (!task.icon) {
+                           task.icon = defaultTasks[index]?.icon || '✅';
+                        }
+                    });
+                } else {
+                    tasks = defaultTasks;
+                }
+                departureTime = savedDepartureTime || '';
+            };
+            
+            // localStorageにデータを保存する
+            const saveData = () => {
+                localStorage.setItem('morningTasksV2', JSON.stringify(tasks));
+                localStorage.setItem('departureTime', departureTime);
+            };
+
+            // --- UI描画 ---
+
+            // タスクリストを描画する
+            const renderTasks = () => {
+                taskListContainer.innerHTML = ''; // コンテナをクリア
+                tasks.forEach(task => {
+                    const taskCard = document.createElement('div');
+                    taskCard.className = `task-card flex flex-col justify-between p-4 rounded-xl shadow cursor-pointer transition-all duration-300 ${task.checked ? 'bg-gray-200 text-gray-400' : 'bg-white hover:shadow-lg'}`;
+                    if(task.checked) taskCard.classList.add('checked');
+
+                    taskCard.innerHTML = `
+                        <div class="flex justify-between items-start">
+                             <div class="flex items-start">
+                                <span class="text-2xl mr-3">${task.icon}</span>
+                                <p class="task-text font-semibold break-words pr-2 pt-1">${task.text}</p>
+                             </div>
+                             <div class="flex-shrink-0 w-6 h-6 rounded-full border-2 ${task.checked ? 'bg-amber-500 border-amber-500' : 'border-gray-300'} flex items-center justify-center mt-1">
+                                ${task.checked ? '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" /></svg>' : ''}
+                             </div>
+                        </div>
+                    `;
+                    
+                    // イベントリスナーを設定
+                    taskCard.addEventListener('click', () => toggleTask(task.id));
+                    taskListContainer.appendChild(taskCard);
+                });
+                updateProgress();
+            };
+
+            // プログレスバーを更新する
+            const updateProgress = () => {
+                const checkedCount = tasks.filter(task => task.checked).length;
+                const progress = tasks.length > 0 ? (checkedCount / tasks.length) * 100 : 0;
+                progressBar.style.width = `${progress}%`;
+                
+                if (progress === 100 && tasks.length > 0) {
+                     setTimeout(() => progressBar.classList.add('bg-green-500'), 300);
+                } else {
+                     progressBar.classList.remove('bg-green-500');
+                }
+            };
+            
+            // 編集モーダル内にタスクリストを描画する
+            const renderEditList = () => {
+                editTaskListContainer.innerHTML = '';
+                tasks.forEach(task => {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center space-x-2 p-2 rounded-lg bg-gray-50';
+                    div.setAttribute('draggable', 'true');
+                    div.dataset.taskId = task.id;
+
+                    div.innerHTML = `
+                        <span class="drag-handle cursor-move text-gray-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
+                        </span>
+                        <input type="text" value="${task.icon}" class="edit-task-icon w-12 text-center rounded-md border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 sm:text-sm" data-task-id="${task.id}" maxlength="2">
+                        <input type="text" value="${task.text}" class="edit-task-input flex-grow block w-full rounded-md border-gray-300 shadow-sm focus:border-amber-500 focus:ring-amber-500 sm:text-sm" data-task-id="${task.id}">
+                        <button class="delete-task-button p-2 rounded-full hover:bg-red-100 text-red-500" data-task-id="${task.id}">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 012 0v6a1 1 0 11-2 0V8z" clip-rule="evenodd" /></svg>
+                        </button>
+                    `;
+                    editTaskListContainer.appendChild(div);
+                });
+                addEditEventListeners();
+            };
+
+            // --- イベントハンドラ ---
+
+            // タスクのチェックを切り替える
+            const toggleTask = (id) => {
+                const task = tasks.find(t => t.id === id);
+                if (task) {
+                    task.checked = !task.checked;
+                    saveData();
+                    renderTasks();
+                }
+            };
+
+            // 編集モーダルを開く
+            const openEditModal = () => {
+                renderEditList();
+                departureTimeInput.value = departureTime;
+                editModal.classList.remove('hidden');
+            };
+
+            // 編集モーダルを閉じる
+            const closeEditModal = () => editModal.classList.add('hidden');
+
+            // 変更を保存する
+            const saveChanges = () => {
+                const updatedTasks = [];
+                const editItems = editTaskListContainer.querySelectorAll('[data-task-id]');
+                
+                editItems.forEach(item => {
+                    const id = parseInt(item.dataset.taskId, 10);
+                    const originalTask = tasks.find(t => t.id === id);
+                    const iconInput = item.querySelector('.edit-task-icon');
+                    const textInput = item.querySelector('.edit-task-input');
+                    
+                    if (originalTask && iconInput && textInput) {
+                        updatedTasks.push({
+                            ...originalTask,
+                            icon: iconInput.value,
+                            text: textInput.value,
+                        });
+                    }
+                });
+                
+                tasks = updatedTasks;
+                departureTime = departureTimeInput.value;
+                saveData();
+                renderTasks();
+                closeEditModal();
+            };
+            
+            // 新しいタスクを追加する
+            const addNewTask = () => {
+                const newId = tasks.length > 0 ? Math.max(...tasks.map(t => t.id)) + 1 : 1;
+                tasks.push({ id: newId, icon: '🆕', text: '新しいタスク', checked: false });
+                renderEditList();
+            };
+
+            // --- 日時表示 ---
+            const updateDateTime = () => {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = now.getMonth() + 1;
+                const date = now.getDate();
+                const day = ['日', '月', '火', '水', '木', '金', '土'][now.getDay()];
+                const hour = String(now.getHours()).padStart(2, '0');
+                const minute = String(now.getMinutes()).padStart(2, '0');
+                
+                dateArea.textContent = `${year}年${month}月${date}日 (${day})`;
+                timeArea.innerHTML = `${hour}<span class="animate-pulse opacity-50">:</span>${minute}`;
+            };
+
+            // --- リマインダー機能 ---
+            const checkDepartureTime = () => {
+                if (!departureTime) return;
+                const now = new Date();
+                const [hours, minutes] = departureTime.split(':');
+                if (now.getHours() === parseInt(hours, 10) && now.getMinutes() === parseInt(minutes, 10)) {
+                    const uncheckedTasks = tasks.filter(task => !task.checked);
+                    if (uncheckedTasks.length > 0) {
+                        reminderTaskList.innerHTML = uncheckedTasks.map(task => `<li>${task.icon} ${task.text}</li>`).join('');
+                        reminderModal.classList.remove('hidden');
+                    }
+                }
+            };
+
+            // --- ドラッグ＆ドロップ機能 ---
+            function addEditEventListeners() {
+                const items = editTaskListContainer.querySelectorAll('[draggable="true"]');
+                
+                items.forEach(item => {
+                    item.addEventListener('dragstart', handleDragStart);
+                    item.addEventListener('dragend', handleDragEnd);
+                    item.addEventListener('dragover', handleDragOver);
+                    item.addEventListener('dragleave', handleDragLeave);
+                    item.addEventListener('drop', handleDrop);
+                });
+
+                document.querySelectorAll('.delete-task-button').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        const taskId = parseInt(e.currentTarget.dataset.taskId, 10);
+                        tasks = tasks.filter(task => task.id !== taskId);
+                        renderEditList();
+                    });
+                });
+            }
+
+            function handleDragStart(e) {
+                draggedItem = this;
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/html', this.innerHTML);
+                setTimeout(() => this.classList.add('dragging'), 0);
+            }
+
+            function handleDragEnd() {
+                this.classList.remove('dragging');
+                editTaskListContainer.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            }
+
+            function handleDragOver(e) {
+                e.preventDefault();
+                this.classList.add('drag-over');
+            }
+            
+            function handleDragLeave() {
+                this.classList.remove('drag-over');
+            }
+
+            function handleDrop(e) {
+                e.stopPropagation(); 
+                if (draggedItem !== this) {
+                    const draggedId = parseInt(draggedItem.dataset.taskId, 10);
+                    const targetId = parseInt(this.dataset.taskId, 10);
+
+                    const draggedIndex = tasks.findIndex(t => t.id === draggedId);
+                    const targetIndex = tasks.findIndex(t => t.id === targetId);
+                    
+                    const [removed] = tasks.splice(draggedIndex, 1);
+                    tasks.splice(targetIndex, 0, removed);
+                    
+                    renderEditList();
+                }
+            }
+
+            // --- 初期化とイベントリスナー設定 ---
+            
+            // イベントリスナー
+            editButton.addEventListener('click', openEditModal);
+            closeModalButton.addEventListener('click', closeEditModal);
+            saveButton.addEventListener('click', saveChanges);
+            addTaskButton.addEventListener('click', addNewTask);
+            closeReminderModalButton.addEventListener('click', () => reminderModal.classList.add('hidden'));
+
+            editModal.addEventListener('click', (e) => e.target === editModal && closeEditModal());
+            reminderModal.addEventListener('click', (e) => e.target === reminderModal && reminderModal.classList.add('hidden'));
+
+            // 初期化処理
+            loadData();
+            renderTasks();
+            updateDateTime();
+            
+            setInterval(updateDateTime, 1000); // 1秒ごとに時刻を更新
+            setInterval(checkDepartureTime, 60000);
+        });
+    </script>
+</body>
+</html>
+
